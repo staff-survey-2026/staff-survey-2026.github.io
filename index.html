@@ -153,8 +153,13 @@ const MSG={
   closed:["الاستبانة مغلقة حاليًا","انتهت فترة استقبال الإجابات. شكرًا لاهتمامك."],
   missing:["هذا الرابط غير مكتمل","يرجى فتح الاستبانة من الرابط الخاص المرسل لك عبر البريد أو الواتساب."],
   invalid:["الرابط غير صحيح","تأكد من نسخ الرابط كاملًا كما وصلك، أو تواصل مع الجهة التي أرسلته لك."],
-  used:["سبق استخدام هذا الرابط","تم استلام إجابة من هذا الرابط مسبقًا. شكرًا لمشاركتك."]
+  used:["سبق استخدام هذا الرابط","تم استلام إجابة من هذا الرابط مسبقًا. شكرًا لمشاركتك."],
+  answered:["سبق أن أرسلت إجابتك","تم استلام إجابتك من هذا الجهاز مسبقًا، والاستبانة تُقبل مرة واحدة لكل شخص. شكرًا لمشاركتك."]
 };
+// قفل الجهاز: الرابط العام يُقبل مرة واحدة من كل جهاز ومتصفح
+const DONE="ejada26_done_"+(TOKEN||"open");
+const isDone=()=>{try{if(localStorage.getItem(DONE))return true}catch(e){}return document.cookie.split("; ").includes(DONE+"=1")};
+const markDone=()=>{try{localStorage.setItem(DONE,"1")}catch(e){}document.cookie=DONE+"=1; max-age=31536000; path=/; SameSite=Lax"};
 
 async function init(){
   let access,axes,qs,deps;
@@ -166,6 +171,7 @@ async function init(){
       get("directorates?select=id,name&order=sort")]);
   }catch(e){$("bStart").textContent="تعذّر الاتصال، أعد تحميل الصفحة";return}
   if(access!=="ok"){const m=MSG[access]||MSG.invalid;return state("warn",m[0],m[1])}
+  if(!TOKEN&&isDone())return state("warn",...MSG.answered);
   STEPS=axes.map(a=>({name:a.name,qs:qs.filter(q=>q.axis_id===a.id)})).filter(s=>s.qs.length);
   STEPS.push({name:"الانتماء المؤسسي",final:true,deps});
   let n=0;STEPS.forEach(s=>{(s.qs||[]).forEach(q=>q.n=++n);if(s.final){s.npsN=++n;s.depN=++n}});
@@ -222,7 +228,7 @@ $("bNext").onclick=async()=>{
   $("bNext").disabled=true;$("msg").textContent="جارٍ الإرسال…";
   try{
     const r=await rpc("submit_response",{p_directorate:Number(saved.dep),p_answers:answers,p_recommend:Number(saved.nps),p_token:TOKEN||null});
-    if(r.ok){try{localStorage.removeItem(SKEY);localStorage.setItem("ejada26_done_"+(TOKEN||"open"),"1")}catch(e){}
+    if(r.ok){try{localStorage.removeItem(SKEY);}catch(e){}markDone();
       return state("done","شكرًا لك، وصلتنا إجاباتك","نقدّر وقتك ورأيك الصريح. لم يُحفظ أي شيء يدل عليك.")}
     const t=await r.text();
     if(t.includes("token_used"))return state("warn",...MSG.used);
